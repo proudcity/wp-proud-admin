@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.28.0845
+
+- WordPress 7.2 admin bar (wp-proudcity#3055): rebuilt `dist/styles/proud-admin.css` from proudcity-patterns so the WordPress logo's `.ab-icon` is hidden. 7.2 renders it as an inline SVG, which the old `:before { content: none }` rule did not reach.
+
 ## 2026.09.22.1146
 
 - Fixed the ProudCity **Settings** menu landing on **Form Settings** with a 403 instead of the general Settings screen. `ProudGFSettings::registerAdminPages()` registered its submenu on `admin_menu` at the default priority 10, but the `proudsettings` parent is registered by `ProudGeneralSettingsPage` at priority 10 as well and `wp-proud-admin.php` requires `settings/forms.php` *before* `settings/settings.php` — so at equal priority the submenu registered before its parent existed. Two consequences: core's `add_submenu_page()` skips adding the parent self-link when it cannot find the parent in `$menu`, so `Form Settings` became `$submenu['proudsettings'][0]` and the top-level link pointed at it; and `get_plugin_page_hookname()` ran before `add_menu_page()` had populated `$admin_page_hooks['proudsettings']`, registering the page as `admin_page_form-settings` while the request-time lookup asks for `settings_page_form-settings`, so `user_can_access_admin_page()` failed and `wp-admin/includes/menu.php` returned a 403. Registering at priority 11 fixes both. Only manifested for users holding `manage_options`; Editors were shielded because `add_submenu_page()` bails at its own capability check first.
