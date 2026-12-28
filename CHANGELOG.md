@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.28.1100
+
+- Admin bar logo accessible name (wp-proudcity#3055, WCAG 2.4.4). `proud-admin.js` rewrote the logo link to my.proudcity.com but its screen-reader text stayed "About WordPress". New `ProudAdmin::wp_admin_bar_logo()` on `admin_bar_menu` priority 11 (after core's `wp_admin_bar_wp_menu` at 10), wp-admin only, sets the href and replaces just the `screen-reader-text` span, so the link reads "My ProudCity Sites" with or without the 7.2 SVG icon. `meta.title` and `meta.menu_title` match. The dropdown children are untouched. The href/title line was removed from `proud-admin.js`; the front-end logo is left alone, as before.
+
 ## 2026.12.28.0845
 
 - WordPress 7.2 admin bar (wp-proudcity#3055): rebuilt `dist/styles/proud-admin.css` from proudcity-patterns so the WordPress logo's `.ab-icon` is hidden. 7.2 renders it as an inline SVG, which the old `:before { content: none }` rule did not reach.

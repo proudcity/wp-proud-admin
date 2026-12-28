@@ -4,7 +4,7 @@
 Plugin Name:        Proud Admin
 Plugin URI:         http://getproudcity.com
 Description:        ProudCity WordPress Admin theme and customizations
-Version:            2026.12.28.0845
+Version:            2026.12.28.1100
 Author:             ProudCity
 Author URI:         http://getproudcity.com
 License:            Affero GPL v3
@@ -62,6 +62,7 @@ class ProudAdmin extends \ProudPlugin
 
         $this->hook('admin_bar_menu', 'wp_admin_bar_dashboard', 20);
         $this->hook('admin_bar_menu', 'wp_admin_bar_account', 11);
+        $this->hook('admin_bar_menu', 'wp_admin_bar_logo', 11);
         $this->hook('admin_body_class', 'add_admin_body_classes');
 
 
@@ -417,6 +418,44 @@ class ProudAdmin extends \ProudPlugin
                 ),
             ));
         }
+    }
+
+    /**
+     * Point the wp-admin admin bar logo at my.proudcity.com and rename it.
+     *
+     * Core's accessible name is the screen-reader text "About WordPress", which
+     * did not match where the link goes (WCAG 2.4.4). We keep core's icon
+     * markup and replace only the screen-reader-text span, so this works with
+     * or without the 7.2 SVG icon. The logo's dropdown children are untouched.
+     */
+    public function wp_admin_bar_logo($wp_admin_bar)
+    {
+        if (!is_admin()) {
+            return;
+        }
+
+        $node = $wp_admin_bar->get_node('wp-logo');
+        if (!$node) {
+            return;
+        }
+
+        $label = esc_html__('My ProudCity Sites', 'wp-proud-admin');
+        $sr_text = '<span class="screen-reader-text">' . $label . '</span>';
+        $title = (string) $node->title;
+
+        if (preg_match('/<span class="screen-reader-text">.*?<\/span>/s', $title)) {
+            $title = preg_replace('/<span class="screen-reader-text">.*?<\/span>/s', $sr_text, $title, 1);
+        } else {
+            $title .= $sr_text;
+        }
+
+        $node->title = $title;
+        $node->href = 'https://my.proudcity.com';
+        $node->meta = array_merge((array) $node->meta, array(
+            'title' => __('My ProudCity Sites', 'wp-proud-admin'),
+            'menu_title' => __('My ProudCity Sites', 'wp-proud-admin'),
+        ));
+        $wp_admin_bar->add_node((array) $node);
     }
 
     // Add classes to distinguish between admin, normal users.
