@@ -605,6 +605,9 @@ class NotificationSenderTest extends TestCase
             'to merge tag, no toType' => [['to' => '{Your Email:2}']],
             'to field input tag' => [['toType' => 'email', 'to' => 'a@example.gov,{Email:2.1}']],
             'to user tag'        => [['toType' => 'email', 'to' => '{user:user_email}']],
+            'to field tag modifier' => [['toType' => 'email', 'to' => '{Email:2:value}']],
+            'to input tag modifier' => [['toType' => 'email', 'to' => 'a@example.gov,{Email:2.1:label}']],
+            'to created_by tag'  => [['toType' => 'email', 'to' => '{created_by:user_email}']],
         ];
     }
 

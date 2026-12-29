@@ -464,7 +464,7 @@ class ProudGFSettings
 
         if ('email' === $toType) {
             $to = (string) ($notification['to'] ?? '');
-            if (preg_match('/\{[^{}]*:\d+(?:\.\d+)?\}|\{user:[^{}]*\}/i', $to)) {
+            if (preg_match('/\{[^{}]*:\d+(?:\.\d+)?(?::[^{}]*)?\}|\{(?:user|created_by):[^{}]*\}/i', $to)) {
                 return false;
             }
         }
