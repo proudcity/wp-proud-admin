@@ -183,7 +183,9 @@ abstract class ProudSettingsPage {
       }
       // WYSIWYG
       else if( 'editor' === $field['#type'] ) {
-        $value = wp_kses_post( $value );
+        // save() receives slashed $_POST. WP 7.2's kses no longer strips those
+        // slashes itself, so \" in hrefs became \&quot; (wp-proudcity#3058).
+        $value = wp_kses_post( wp_unslash( $value ) );
       }
       // Text areas (can contain html)
 	  else if( 'textarea' === $field['#type'] ) {
