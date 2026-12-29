@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.29.1500
+
+- Gravity Forms staff notifications now get a Reply-To of the submitter's email (Refs proudcity/pc-dev-issues#585). Notifications go out From `{admin_email}` (notify@proudcity.com) and most had no Reply-To, so staff replies (e.g. Delta City, UT, form 2) went to the notify@ group, where Google held them as spam. A 2026-12-29 read-only sweep found 1,661 of 2,184 active staff notifications on forms with an email field had no Reply-To, across 104 sites. `ProudGFSettings::filterNotificationSender()` now resolves the address from the entry, not a merge tag: first top-level email field that is not admin-only/hidden or hidden by conditional logic, no fallback to later email fields. The value is dropped if it has control characters, braces, commas, semicolons or angle brackets, or fails `is_email()`. Only staff notifications are touched: `toType` email (including unset) or routing, excluding `field`, `hidden`, the save-and-continue event, and email notifications whose `to` holds a field merge tag. An existing Reply-To is kept unless it is empty, exactly `{admin_email}`, or notify@proudcity.com. The Reply-To from a displaced From address still takes priority, and `proud_gf_notification_sender` sees the final result.
+
 ## 2026.12.29.0753
 
 - Fixed alert bar links breaking on save under WordPress 7.2 (wp-proudcity#3058). `save()` receives slashed `$_POST`, and the `editor` branch of `escape_post_value()` passed it straight to `wp_kses_post()`. Before 7.2 kses ran `wp_kses_stripslashes()` on the content; the 7.2 HTML-API kses does not, so `href=\"/HolidayHours\"` was stored as `href=\"\&quot;/HolidayHours\&quot;\"` and absolute links lost their scheme. Each re-save added another layer. The editor branch now runs `wp_unslash()` before `wp_kses_post()`. Alerts already corrupted need their links re-added; already-stored slashed values are still handled by the theme's `stripslashes()`.

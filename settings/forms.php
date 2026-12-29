@@ -295,6 +295,12 @@ class ProudGFSettings
      *      name over an unrelated domain is a phishing signal that Microsoft in
      *      particular weights heavily.
      *
+     *   3. Staff notifications with no Reply-To (pc-dev-issues#585). They go out
+     *      From {admin_email} (notify@proudcity.com), so a staff reply lands in
+     *      the notify@ group instead of the resident. Reply-To is set to the
+     *      submitter's address from the entry. An existing Reply-To is kept
+     *      unless it is exactly {admin_email} or a notify@proudcity.com address.
+     *
      * Gravity Forms fires gform_notification before merge-tag replacement
      * (common.php:2064, replacement at ~2107), so values arrive raw. That is
      * what makes detection reliable: a From name containing a merge tag is
@@ -329,6 +335,13 @@ class ProudGFSettings
         $fromName = trim((string) $notification['fromName']);
         if ('' !== $fromName && self::containsMergeTag($fromName)) {
             $notification['fromName'] = self::organisationName($form);
+        }
+
+        if (self::isStaffNotification($notification) && self::isReplaceableReplyTo((string) $notification['replyTo'])) {
+            $submitter = self::submitterEmail($form, $entry);
+            if ('' !== $submitter) {
+                $notification['replyTo'] = $submitter;
+            }
         }
 
         /**
@@ -412,6 +425,105 @@ class ProudGFSettings
         // would allow a trailing newline. The field ID is a number with at most
         // one decimal place, so "..." and "." are correctly rejected.
         return (bool) preg_match('/\A\{[A-Za-z0-9 ()\-_.\/&\']+:\d+(?:\.\d+)?\}\z/', $from);
+    }
+
+    /**
+     * Whether a Reply-To value is effectively empty and safe to replace.
+     *
+     * Empty, the admin-email tag, or the notify@ address that tag resolves to.
+     * Replies to notify@ are never wanted. Any other value is an admin's
+     * deliberate choice and is never overridden.
+     */
+    protected static function isReplaceableReplyTo(string $replyTo): bool
+    {
+        $replyTo = strtolower(trim($replyTo));
+
+        return '' === $replyTo
+            || self::ADMIN_EMAIL_TAG === $replyTo
+            || 'notify@proudcity.com' === $replyTo;
+    }
+
+    /**
+     * Whether a notification goes to staff rather than the resident.
+     *
+     * Allowlists toType email (the GF default when unset) and routing. Field
+     * and hidden (Save and Continue) go to the resident. An email notification
+     * whose "to" holds a field merge tag, e.g. {Email:2}, is a resident
+     * confirmation built by hand.
+     */
+    protected static function isStaffNotification(array $notification): bool
+    {
+        if ('form_save_email_requested' === ($notification['event'] ?? '')) {
+            return false;
+        }
+
+        $toType = $notification['toType'] ?? 'email';
+        if (! in_array($toType, ['email', 'routing'], true)) {
+            return false;
+        }
+
+        if ('email' === $toType) {
+            $to = (string) ($notification['to'] ?? '');
+            if (preg_match('/\{[^{}]*:\d+(?:\.\d+)?\}|\{user:[^{}]*\}/i', $to)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The submitter's email from the entry, or '' when none is usable.
+     *
+     * Uses the first top-level email field that is not admin-only or hidden by
+     * conditional logic. No fallback to later email fields. The value is
+     * header-bound and Gravity Forms runs merge-tag replacement on replyTo
+     * after this filter, so braces are rejected along with control characters
+     * and list/name-address syntax.
+     */
+    protected static function submitterEmail($form, $entry): string
+    {
+        if (! is_array($entry) || ! is_array($form) || ! is_iterable($form['fields'] ?? null)) {
+            return '';
+        }
+
+        foreach ($form['fields'] as $field) {
+            if (! (is_array($field) || $field instanceof \ArrayAccess)) {
+                continue;
+            }
+            if ('email' !== ($field['type'] ?? '')) {
+                continue;
+            }
+
+            $visibility = $field['visibility'] ?? '';
+            if (in_array($visibility, ['administrative', 'hidden'], true)) {
+                continue;
+            }
+            if ('' === $visibility && ! empty($field['adminOnly'])) {
+                continue;
+            }
+
+            if (class_exists('GFFormsModel') && method_exists('GFFormsModel', 'is_field_hidden')
+                && \GFFormsModel::is_field_hidden($form, $field, [], $entry)) {
+                continue;
+            }
+
+            $value = $entry[(string) ($field['id'] ?? '')] ?? '';
+            if (! is_string($value)) {
+                return '';
+            }
+            $value = trim($value);
+
+            if ('' === $value
+                || preg_match('/[\x00-\x1F\x7F{},;<>]/', $value)
+                || ! is_email($value)) {
+                return '';
+            }
+
+            return $value;
+        }
+
+        return '';
     }
 
     /**
